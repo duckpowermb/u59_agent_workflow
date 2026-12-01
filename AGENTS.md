@@ -74,6 +74,8 @@ Rules learned the hard way:
 - Fab plugin (free, Epic Games): **MetaHuman Animator Markerless Motion Capture** (UE 5.9).
 - Installed at `Plugins/Engine/Plugins/Marketplace/MetaHumanBodyTracker_5.9` (`MetaHumanBodyTracker`,
   precompiled binaries, ~5.3 GB `Content` ML models).
+- **Not versioned in Git** (`Plugins/**/Marketplace/` is ignored). After a fresh clone, install it from
+  Fab (free), restart the editor, and re-check `bBodySolveAvailable`.
 - Capability is read from the editor, not assumed: `InspectFootageForPerformance` reports
   `bFaceSolveAvailable` / `bBodySolveAvailable`. Both are `true` in this project.
 - Face-only works without it; **body tracking requires it** (`bBodySolveAvailable=false` otherwise).
