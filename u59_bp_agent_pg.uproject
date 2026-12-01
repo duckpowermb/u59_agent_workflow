@@ -1,0 +1,323 @@
+﻿{
+    "FileVersion":  3,
+    "EngineAssociation":  "{D960F438-47FD-E62F-D32A-DBBD8C7DA626}",
+    "Category":  "",
+    "Description":  "",
+    "Plugins":  [
+                    {
+                        "Name":  "MetaHumanBodyTracker",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "ModelContextProtocol",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "MetaHuman",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "MetaHumanAnimatorToolset",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "CaptureManagerToolset",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "ModelingToolsEditorMode",
+                        "Enabled":  true,
+                        "TargetAllowList":  [
+                                                "Editor"
+                                            ]
+                    },
+                    {
+                        "Name":  "GameplayStateTree",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "ControlRig",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "FullBodyIK",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "AvfMedia",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AndroidMedia",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AndroidMoviePlayer",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "WebMMoviePlayer",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "MediaPlate",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "MediaPlayerEditor",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "OnlineSubsystemGooglePlay",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "GooglePAD",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "GoogleCloudMessaging",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "IOSDeviceProfileSelector",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AppleImageUtils",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AppleMoviePlayer",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "MacGraphicsSwitching",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "XCodeSourceCodeAccess",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "LinuxDeviceProfileSelector",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "CLionSourceCodeAccess",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "KDevelopSourceCodeAccess",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "N10XSourceCodeAccess",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "RiderSourceCodeAccess",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "VisualStudioCodeSourceCodeAccess",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "MobilePatchingUtils",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "LauncherChunkInstaller",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "ChunkDownloader",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "ExampleDeviceProfileSelector",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "SubversionSourceControl",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "PerforceSourceControl",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "PlasticSourceControl",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "Paper2D",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "SpeedTreeImporter",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "ResonanceAudio",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "SoundFields",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "ChaosInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "ChaosVD",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "NiagaraInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AudioInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AudioInsightsRuntime",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AudioModulationInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "RenderGraphInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "RenderTraceInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "HttpInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "IoStoreInsights",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "LowLevelNetTrace",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "TraceUtilities",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AutomatedPerfTestTools",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "EditorPerformance",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AnimationSharing",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "BlendSpaceMotionAnalysis",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AnimationModifierLibrary",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "SkeletalReduction",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "ChaosEditor",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "GeometryFlow",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "MutableAssetUserData",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "SequenceValidator",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "SequencerAnimTools",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "LevelSequenceNavigatorBridge",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "SequenceNavigator",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "CameraShakePreviewer",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "ACLPlugin",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "ActorSequence",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "DatasmithContent",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "AlembicImporter",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "TcpMessaging",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "InterchangeTests",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "Fracture",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "GeometryCollectionPlugin",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "PlanarCut",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "MeshResizing",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "MeshPainting",
+                        "Enabled":  false
+                    },
+                    {
+                        "Name":  "TextureGraph",
+                        "Enabled":  false
+                    }
+                ]
+}
