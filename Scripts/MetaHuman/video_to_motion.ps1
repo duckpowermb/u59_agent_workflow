@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Video -> MetaHuman Animator performance -> AnimSequence -> FBX, driven through Unreal MCP.
 
@@ -34,9 +34,15 @@ param(
     [string]$TargetSkeletonOrMesh = "",
     [string]$BodyRetargeter = "",
     [string]$FbxPath = "",
+    [int]$SolveTimeoutSec = 7200,
+    [int]$StartFrame = -1,
+    [int]$EndFrame = -1,
+    [int]$WaitSeconds = 300,
     [string]$McpUrl = "http://127.0.0.1:8010/mcp",
+    [string]$BlenderExe = "",
     [switch]$AllowFaceOnly,
-    [switch]$SkipFbx
+    [switch]$SkipFbx,
+    [switch]$SkipBlenderGlb
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,8 +60,8 @@ if (-not $FbxPath) {
 }
 $FbxPath = [IO.Path]::GetFullPath($FbxPath)
 
-$session = New-UeMcpSession -Base $McpUrl
-Write-Step "connected: $($session.ServerInfo.name) $($session.ServerInfo.version)"
+$session = Wait-UeMcpReady -Base $McpUrl -TimeoutSec $WaitSeconds -RequireTools
+Write-Step "connected: $($session.ServerInfo.name) $($session.ServerInfo.version) (pid $($session.Pid))"
 
 # 1) Ingest (or reuse an already-ingested footage asset)
 if ($FootageAsset) {
@@ -84,6 +90,8 @@ if ($inspect.errorCode -and $inspect.errorCode -ne "None") {
 $viewIndex = 0
 if ($inspect.views -and $inspect.views.Count -gt 0) { $viewIndex = [int]$inspect.views[0].index }
 $frameRange = @{ startFrame = [int]$inspect.frameRange.startFrame; endFrame = [int]$inspect.frameRange.endFrame }
+if ($StartFrame -ge 0) { $frameRange.startFrame = $StartFrame }
+if ($EndFrame -gt 0) { $frameRange.endFrame = [Math]::Min($EndFrame, [int]$inspect.frameRange.endFrame) }
 Write-Step ("views={0} frames={1} fps={2}/{3} bodySolve={4} faceSolve={5} depthSolve={6}" -f `
         $inspect.views.Count, $inspect.frameCount, $inspect.views[0].frameRate.numerator, $inspect.views[0].frameRate.denominator, `
         $inspect.bBodySolveAvailable, $inspect.bFaceSolveAvailable, $inspect.bDepthSolveAvailable)
@@ -109,24 +117,31 @@ $gen = Invoke-UeMcp -Session $session -Toolset "MetaHumanAnimatorToolset.MetaHum
     footage        = @{ refPath = $footagePath }
     params         = $params
     outputLocation = @{ assetPath = $PerformanceFolder; assetName = $PerformanceName }
-}
+} -TimeoutSec $SolveTimeoutSec
 if (-not $gen.bSucceeded) {
     throw "Solve failed: [$($gen.errorCode)] $($gen.errorMessage) $($gen.nextAction)"
 }
 if ($gen.animationDataStatus -ne "Produced") {
-    throw "Solve returned animationDataStatus=$($gen.animationDataStatus) (not 'Produced'). Diagnostics: $($gen.diagnostics.summary)"
+    $faceFrames = [int]$gen.diagnostics.framesWithAnimationData
+    $bodyFrames = [int]$gen.diagnostics.framesWithBodyAnimationData
+    if ($bodyFrames -le 0 -and $faceFrames -le 0) {
+        throw "Solve returned animationDataStatus=$($gen.animationDataStatus) with no usable animation data. Diagnostics: $($gen.diagnostics.summary)"
+    }
+    Write-Warning "Solve status $($gen.animationDataStatus): face frames=$faceFrames, body frames=$bodyFrames - exporting the available data."
 }
 $perfPath = $gen.performanceAssetPath.refPath
+$faceFrames = [int]$gen.diagnostics.framesWithAnimationData
+$bodyFrames = [int]$gen.diagnostics.framesWithBodyAnimationData
 Write-Step ("performance: {0} (frames with face data: {1}, with body data: {2}, {3:N1}s)" -f `
-        $perfPath, $gen.diagnostics.framesWithAnimationData, $gen.diagnostics.framesWithBodyAnimationData, $gen.totalDurationSeconds)
+        $perfPath, $faceFrames, $bodyFrames, $gen.totalDurationSeconds)
 
 # 4) Export AnimSequence
 $exportOptions = @{
     assetPath   = $AnimFolder
     assetName   = $AnimName
     exportRange = "ProcessingRange"
-    bExportFace = $true
-    bExportBody = $bodyAvailable
+    bExportFace = ($faceFrames -gt 0)
+    bExportBody = ($bodyFrames -gt 0)
 }
 if ($TargetSkeletonOrMesh) { $exportOptions.targetSkeletonOrSkeletalMesh = @{ refPath = $TargetSkeletonOrMesh } }
 if ($BodyRetargeter) { $exportOptions.bodyRetargeter = @{ refPath = $BodyRetargeter } }
@@ -191,12 +206,23 @@ for _ in range(120):
     Write-Step ("fbx written: {0} ({1:N0} KB)" -f $FbxPath, ($fbxResult.size / 1KB))
 }
 
+# 6) Blender-specific GLB (required workflow step; headless Blender)
+$blenderGlb = $null
+if (-not $SkipFbx -and -not $SkipBlenderGlb) {
+    Write-Step "blender glb: converting $FbxPath"
+    $glbInfo = & (Join-Path $PSScriptRoot "convert_fbx_to_blender_glb.ps1") -FbxPath $FbxPath -BlenderExe $BlenderExe -Fps 25
+    if (-not $glbInfo -or -not (Test-Path -LiteralPath $glbInfo.Glb)) { throw "Blender GLB step did not produce an output file." }
+    $blenderGlb = $glbInfo.Glb
+    Write-Step ("blender glb written: {0} ({1:N0} KB)" -f $blenderGlb, ($glbInfo.SizeBytes / 1KB))
+}
+
 $summary = [pscustomobject]@{
     source              = $videoFull
     footage             = $footagePath
     performance         = $perfPath
     animationSequence   = $animPath
     fbx                 = $(if ($fbxResult) { $FbxPath } else { $null })
+    blenderGlb          = $blenderGlb
     bodySolveAvailable  = $bodyAvailable
     bodyExported        = [bool]$export.bBodyExported
     faceExported        = [bool]$export.bFaceExported
@@ -204,3 +230,4 @@ $summary = [pscustomobject]@{
     solveSeconds        = $gen.totalDurationSeconds
 }
 $summary | ConvertTo-Json -Depth 8
+

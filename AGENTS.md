@@ -30,6 +30,11 @@ UE 5.9 Blueprint-only prototype project: agent-driven gameplay greybox testing p
   (`New-UeMcpSession`, `Invoke-UeMcp`) used by the video workflow and any ad-hoc automation.
 - After changing ports/config or restarting Kilo, restart the Kilo session before `unreal_*` tools appear;
   the PowerShell client works regardless.
+- **Readiness check**: never use `Get-Process -Name UnrealEditor` or a port scan as the readiness signal.
+  A launch creates a bootstrap process first, the real editor PID changes every run, and MCP binds only
+  after engine init. Use `Wait-UeMcpReady` / `Get-UeEditorStatus` from `Scripts/MetaHuman/mcp_client.ps1`;
+  the MCP initialize response's `_meta.com.epicgames.unrealengine/instance.processId` is the authoritative
+  editor PID. `video_to_motion.ps1` already waits this way (`-WaitSeconds`, default 300).
 
 ## 2. Plugin policy (memory-oriented)
 
@@ -97,9 +102,15 @@ Optional retarget onto a game rig:
 ```
 
 Pipeline: `IngestMonoVideo` → `InspectFootageForPerformance` → `GenerateAnimationFromFootage`
-(face + `BodyTracking`) → `ExportPerformanceAnimationSequence` → `AnimSequenceExporterFBX`.
+(face + `BodyTracking`) → `ExportPerformanceAnimationSequence` → `AnimSequenceExporterFBX` →
+**headless Blender GLB** (`convert_fbx_to_blender_glb.ps1` → `mh_fbx_to_blender_glb.py`).
 Outputs: `/Game/MetaHuman/Performances/PERF_*`, `/Game/Animations/AS_*` (+ `SK_*` companion mesh),
-`Saved/MetaHumanExports/*.fbx`.
+`Saved/MetaHumanExports/<Anim>.fbx`, `Saved/MetaHumanExports/<Anim>_blender.glb` + `_blender.json`.
+
+The Blender GLB step is **required** for every video conversion (Blender-importable rig, Bone Dir =
+Temperance, 25 fps, tagged via glTF extras). Skip it only when Blender is unavailable
+(`-SkipBlenderGlb`) or the FBX step is skipped. The runner auto-detects Blender; override with
+`-BlenderExe "<path to blender.exe>"`.
 
 ## 5. Networking / Fab downloads
 
@@ -124,6 +135,8 @@ ChunkDownloadsUpperLimit=32
 ## 6. Pitfalls / troubleshooting
 
 - **Port 8000 is taken by godot-ai.** Keep UE MCP on 8010; `Get-NetTCPConnection -LocalPort 8010`.
+- **"Editor not detected" false negatives**: `Get-Process` and `Get-NetTCPConnection` race the launch.
+  Poll the MCP endpoint (`Wait-UeMcpReady`) instead of waiting on process names or ports.
 - **"slow task" tool errors** during ingest/solve are transient; `mcp_client.ps1` retries 40× (5 s).
 - Ingest takes a **video file**, not an image-sequence folder; encode sequences first (`ffmpeg` is on PATH).
 - Asset names are never overwritten: pick a new `-Slate` / `-AnimName` when re-running.
@@ -132,6 +145,11 @@ ChunkDownloadsUpperLimit=32
   face-only FBX fails by design.
 - Default body output skeleton is `SKEL_SMPLFN`; use `-TargetSkeletonOrMesh` + `-BodyRetargeter` for the
   game rig.
+- **Blender import**: the body FBX keeps the SMPL-FN bone axes, so a default import makes every local
+  rotation look ~90° off (the animation is fine). Import with
+  `Scripts/MetaHuman/blender_import_fbx.py` (`automatic_bone_orientation=True`). Alternatively run the
+  headless converter `Scripts/MetaHuman/mh_fbx_to_blender_glb.py` (writes `<clip>_blender.glb` plus a
+  manifest) and import the GLB with Bone Dir = Temperance at 25 fps; glTF loses custom face curves.
 - Solve cost ≈ 7 s/frame for body (714 s for 100 frames); face-only is ~5 s for 100 frames.
 - Editor logs `https://www.google.com/generate_204` timeouts every few seconds — connectivity probe, harmless.
 
@@ -145,3 +163,32 @@ ChunkDownloadsUpperLimit=32
   (skeleton `SKEL_SMPLFN`).
 - FBX: `Saved/MetaHumanExports/AS_mh_body_test.fbx` (1.02 MB, binary FBX, AnimStack + 198 AnimCurveNode).
 - Old face-only examples: `/Game/Animations/AS_mh_face`, `/Game/Animations/AS_mh_t2`.
+
+## 8. Screenshot / visual-check rule (mandatory)
+
+Never pass high-resolution or large screenshots into reasoning. Compress first:
+
+- Downscale so the longest edge is **≤ 1280 px** (960 px is usually enough); crop to the relevant
+  widget/window instead of capturing the whole desktop.
+- Photographic / 3D viewport: save as **JPEG quality 65–75**.
+- UI text that must stay readable: save as **PNG** at the reduced size (JPEG artifacts hurt OCR).
+- Aim for **< 300 KB** per image. If it is larger, reduce dimensions first, then quality.
+- Prefer `SlateInspectorToolset.Screenshot` (single widget/window) over full-screen captures.
+
+PowerShell resize/compress helper:
+
+```powershell
+Add-Type -AssemblyName System.Drawing
+$img = [System.Drawing.Image]::FromFile($src)
+$scale = [Math]::Min(1.0, 1280.0 / [Math]::Max($img.Width, $img.Height))
+$w = [int]($img.Width * $scale); $h = [int]($img.Height * $scale)
+$bmp = New-Object System.Drawing.Bitmap $w, $h
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.InterpolationMode = 'HighQualityBicubic'
+$g.DrawImage($img, 0, 0, $w, $h)
+$codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+$p = New-Object System.Drawing.Imaging.EncoderParameters 1
+$p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 70
+$bmp.Save($dst, $codec, $p)
+$g.Dispose(); $bmp.Dispose(); $img.Dispose()
+```

@@ -30,6 +30,7 @@ flowchart LR
   F --> G[ExportPerformanceAnimationSequence<br/>UAnimSequence]
   G --> H[FBX<br/>AnimSequenceExporterFBX]
   G --> I[SK_ companion mesh<br/>body exports only]
+  H --> J[Blender GLB<br/>headless + manifest]
 ```
 
 ## 3. One-command usage
@@ -55,6 +56,10 @@ flowchart LR
 .\Scripts\MetaHuman\video_to_motion.ps1 -VideoPath "D:\clips\face.mp4" -AllowFaceOnly -SkipFbx
 ```
 
+Every run that produces an FBX also runs the headless Blender GLB step and writes
+`<AnimName>_blender.glb` + `<AnimName>_blender.json` next to the FBX. Skip it with `-SkipBlenderGlb`
+(e.g. Blender not installed); Blender is auto-detected, or pass `-BlenderExe`.
+
 The script prints progress lines and ends with a JSON summary:
 
 ```json
@@ -64,6 +69,7 @@ The script prints progress lines and ends with a JSON summary:
   "performance": "/Game/MetaHuman/Performances/PERF_walk.PERF_walk",
   "animationSequence": "/Game/Animations/AS_walk.AS_walk",
   "fbx": "E:\\store\\APP\\u59_bp_agent_pg\\Saved\\MetaHumanExports\\AS_walk.fbx",
+  "blenderGlb": "E:\\store\\APP\\u59_bp_agent_pg\\Saved\\MetaHumanExports\\AS_walk_blender.glb",
   "bodySolveAvailable": true,
   "bodyExported": true,
   "faceExported": true,
@@ -88,6 +94,9 @@ The script prints progress lines and ends with a JSON summary:
 | `-BodyRetargeter` | empty | IK Retargeter for body export onto the target. Empty = body tracker's standard retargeter. |
 | `-FbxPath` | `Saved/MetaHumanExports/<AnimName>.fbx` | Output FBX path. |
 | `-McpUrl` | `http://127.0.0.1:8010/mcp` | Editor MCP endpoint. |
+| `-BlenderExe` | auto-detected | Blender executable for the GLB step. |
+| `-SkipBlenderGlb` | off | Skip the headless Blender GLB conversion. |
+| `-WaitSeconds` | 300 | Wait for the editor's MCP endpoint (and a responsive game thread) before starting. |
 | `-AllowFaceOnly` | off | Continue when `bBodySolveAvailable=false` (body export disabled). |
 | `-SkipFbx` | off | Stop after the AnimSequence export. |
 
@@ -170,6 +179,7 @@ Invoke-UeMcp -Session $s `
 - Body companion mesh: `/Game/Animations/SK_<slate>` (skeleton `SKEL_SMPLFN` by default).
 - FBX: `Saved/MetaHumanExports/AS_<slate>.fbx`. A healthy file starts with `Kaydara FBX Binary` and
   contains `AnimStack`; the verified 100-frame example is 1.02 MB.
+- Blender GLB: `Saved/MetaHumanExports/AS_<slate>_blender.glb` + `_blender.json` (import manifest).
 - FBX export fails with `Cannot export animation sequence [...]: the preview mesh is not set` if no
   compatible mesh can be resolved — pass `-TargetSkeletonOrMesh`.
 
@@ -181,6 +191,7 @@ Measured on this machine (Wi-Fi, ~4 MB/s WAN):
 - Face solve: ~5–10 s for 100 frames.
 - Body solve: ~7 s/frame → **~12 min for 100 frames**; a 10 s 30 fps clip takes ~35 min.
 - FBX: < 1 s after the AnimSequence exists.
+- Blender GLB: ~5–10 s headless (conversion of one 100-frame clip).
 - Disk: body tracker models ~5.3 GB; Capture Manager media is copied under `%LOCALAPPDATA%`.
 
 ## 9. Troubleshooting
@@ -196,7 +207,54 @@ Measured on this machine (Wi-Fi, ~4 MB/s WAN):
 | Body animation looks wrong for a face close-up | Markerless body tracking expects the full body in frame. Use full-body footage. |
 | `unreal_*` tools missing in Kilo | Kilo caches MCP clients per session; restart Kilo after port/config changes. |
 
-## 10. Verified example assets
+## 10. Blender import (bone rotations look ~90° off)
+
+The FBX is correct: it is Z-up and keeps the SMPL-FN skeleton's native bone axes (bones point
++Y in skeleton space). Blender's default FBX import preserves those axes, so every bone's
+rest/local rotation looks ~90° off and the spine bones point forward instead of up — the
+animation itself is fine (world-space joint positions are identical).
+
+Import with automatic bone orientation instead, using
+`Scripts/MetaHuman/blender_import_fbx.py`:
+
+```python
+exec(open(r"E:\store\APP\u59_bp_agent_pg\Scripts\MetaHuman\blender_import_fbx.py").read())
+import_mh_fbx(r"E:\store\APP\u59_bp_agent_pg\Saved\MetaHumanExports\AS_dance_p1.fbx")
+```
+
+This rebuilds each bone so its Y axis follows the joint chain (pelvis → spine → neck,
+thigh → calf → foot) without changing the animation. Verified: bone tails follow the joints
+and the frame-1 pelvis world transform is unchanged. The armature keeps a 0.01 object scale
+(FBX cm → m); that is normal, do not apply it to animated location keys.
+
+### Option B: Blender-specific GLB (headless conversion)
+
+`video_to_motion.ps1` runs this automatically after the FBX. To run it standalone, convert headlessly
+(no interactive Blender; the bones are reoriented during export):
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b `
+  --python "E:\store\APP\u59_bp_agent_pg\Scripts\MetaHuman\mh_fbx_to_blender_glb.py" -- `
+  "E:\store\APP\u59_bp_agent_pg\Saved\MetaHumanExports\AS_dance_p1.fbx" --fps 25
+```
+
+The script accepts several FBX files or a folder. Outputs next to each FBX:
+
+- `<clip>_blender.glb` — skeleton + animation, tagged in glTF extras (`blender_target`,
+  `blender_import_bone_dir=TEMPERANCE`, `source_fbx`, `source_fps`)
+- `<clip>_blender.json` — import manifest
+
+Import in Blender: **File → Import → glTF 2.0**, **Bone Dir = Temperance (average)**, scene FPS = 25.
+(`Bone Dir = Blender` guesses wrong bone lengths for this rig; `Fortune` also works.)
+
+Verified: 63-bone armature, normal bone chains, frame range 1–111, pelvis frame-1 world pose identical
+to the FBX (`(0.006, -0.017, 0.815)`, quat `(0.476, 0.3597, 0.5855, 0.5489)`); frame 30 matches too.
+Generated: `AS_dance_p1/2/3_blender.glb`.
+
+Caveats: glTF keeps only TRS/morph animation, so MetaHuman face curves are not preserved — use the
+FBX when face data matters. The GLBs contain the skeleton + animation (no mesh).
+
+## 11. Verified example assets
 
 - Source clip: `Saved/TestFootage/mh_face.mp4` (100 frames, 480×640, 30 fps, from MetaHuman
   `TestData/Color`).
